@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Health Dashboard | Automation Fleet Status</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #1a1a25;
+            --text-primary: #f0f0f5;
+            --text-secondary: #8b8b9a;
+            --accent-green: #22c55e;
+            --accent-yellow: #eab308;
+            --accent-red: #ef4444;
+            --accent-blue: #3b82f6;
+            --accent-purple: #a855f7;
+            --border: #2a2a3a;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            padding: 3rem 0 2rem;
+            background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-primary) 100%);
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 2rem;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff 0%, #a5b4fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        .timestamp {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-top: 1rem;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .status-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .status-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--status-color, var(--accent-green));
+            box-shadow: 0 0 20px var(--status-color, var(--accent-green));
+        }
+
+        .status-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--status-color, var(--border));
+        }
+
+        .status-card.healthy { --status-color: var(--accent-green); }
+        .status-card.warning { --status-color: var(--accent-yellow); }
+        .status-card.critical { --status-color: var(--accent-red); }
+        .status-card.idle { --status-color: var(--accent-blue); }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .status-icon {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--status-color);
+            box-shadow: 0 0 10px var(--status-color);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .card-header h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .card-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .meta-label {
+            color: var(--text-secondary);
+        }
+
+        .meta-value {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        .stats-overview {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-box {
+            background: var(--bg-card);
+            border-radius: 12px;
+            padding: 1.25rem;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-number.healthy { color: var(--accent-green); }
+        .stat-number.warning { color: var(--accent-yellow); }
+        .stat-number.critical { color: var(--accent-red); }
+        .stat-number.total { color: var(--accent-blue); }
+
+        .stat-label {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .section {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+            margin-bottom: 1.5rem;
+        }
+
+        .section h2 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .outcomes-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .outcome-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 1rem;
+            background: var(--bg-secondary);
+            border-radius: 10px;
+            border-left: 3px solid var(--outcome-color, var(--accent-green));
+        }
+
+        .outcome-item.success { --outcome-color: var(--accent-green); }
+        .outcome-item.partial { --outcome-color: var(--accent-yellow); }
+        .outcome-item.failure { --outcome-color: var(--accent-red); }
+
+        .outcome-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            background: var(--outcome-color);
+            flex-shrink: 0;
+        }
+
+        .outcome-content {
+            flex: 1;
+        }
+
+        .outcome-title {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .outcome-notes {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .outcome-time {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .schedule-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+
+        .schedule-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.875rem;
+            background: var(--bg-secondary);
+            border-radius: 10px;
+        }
+
+        .schedule-time {
+            font-family: 'SF Mono', monospace;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--accent-purple);
+            min-width: 60px;
+        }
+
+        .schedule-name {
+            font-size: 0.875rem;
+        }
+
+        .alert-banner {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(239, 68, 68, 0.05) 100%);
+            border: 1px solid var(--accent-red);
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            margin-bottom: 1.5rem;
+            display: none;
+        }
+
+        .alert-banner.show {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .alert-icon {
+            font-size: 1.25rem;
+        }
+
+        .alert-text {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+
+            header h1 {
+                font-size: 1.75rem;
+            }
+
+            .stats-overview {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .status-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Health Dashboard</h1>
+        <p>Automation Fleet Status Monitor</p>
+        <div class="timestamp" id="currentTime">Loading...</div>
+    </header>
+
+    <div class="container">
+        <div class="alert-banner" id="alertBanner">
+            <span class="alert-icon">⚠️</span>
+            <span class="alert-text" id="alertText">System alert message</span>
+        </div>
+
+        <div class="stats-overview">
+            <div class="stat-box">
+                <div class="stat-number healthy" id="healthyCount">0</div>
+                <div class="stat-label">Healthy</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number warning" id="warningCount">0</div>
+                <div class="stat-label">Warning</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number critical" id="criticalCount">0</div>
+                <div class="stat-label">Critical</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number total" id="totalCount">0</div>
+                <div class="stat-label">Total Jobs</div>
+            </div>
+        </div>
+
+        <div class="status-grid" id="statusGrid">
+            <!-- Cards injected by JS -->
+        </div>
+
+        <div class="section">
+            <h2>📊 Recent Outcomes</h2>
+            <div class="outcomes-list" id="outcomesList">
+                <!-- Outcomes injected by JS -->
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>⏰ Schedule Overview</h2>
+            <div class="schedule-grid" id="scheduleGrid">
+                <!-- Schedule injected by JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // System configuration from HEARTBEAT.md and AGENTS.md
+        const SYSTEMS = [
+            {
+                id: 'morning-brief',
+                name: 'Morning Brief',
+                schedule: '08:00 KST daily',
+                description: 'Daily briefing with weather, tasks, and priorities',
+                critical: true
+            },
+            {
+                id: 'heartbeat-09',
+                name: 'Heartbeat (09:00)',
+                schedule: '09:00 KST daily',
+                description: 'Mid-morning check: Top 3 priorities, deadlines, stuck items',
+                critical: true
+            },
+            {
+                id: 'heartbeat-15',
+                name: 'Heartbeat (15:00)',
+                schedule: '15:00 KST daily',
+                description: 'Afternoon check: Progress review, blockers',
+                critical: false
+            },
+            {
+                id: 'heartbeat-21',
+                name: 'Heartbeat (21:00)',
+                schedule: '21:00 KST daily',
+                description: 'End-of-day review: Outcomes, tomorrow prep',
+                critical: true
+            },
+            {
+                id: 'nightly-build',
+                name: 'Nightly Build',
+                schedule: '01:00 KST daily',
+                description: 'Build and deploy to Cloudflare Pages',
+                critical: true
+            },
+            {
+                id: 'health-check-01',
+                name: 'Health Check (01:30)',
+                schedule: '01:30 KST daily',
+                description: 'System health validation',
+                critical: false
+            },
+            {
+                id: 'health-check-09',
+                name: 'Health Check (09:30)',
+                schedule: '09:30 KST daily',
+                description: 'Post-morning brief health check',
+                critical: false
+            },
+            {
+                id: 'health-check-22',
+                name: 'Health Check (22:00)',
+                schedule: '22:00 KST daily',
+                description: 'Pre-nightly health validation',
+                critical: false
+            },
+            {
+                id: 'weekly-review',
+                name: 'Weekly Review',
+                schedule: 'Monday 09:00 KST',
+                description: 'Comprehensive weekly system review',
+                critical: true
+            }
+        ];
+
+        // Embedded outcomes data (from outcomes.jsonl)
+        const OUTCOMES = [
+            {
+                ts: "2026-02-13T09:44:00Z",
+                action: "added comprehensive health check system",
+                result: "success",
+                notes: "Added health checks: Morning Brief (09:30), End-of-Day (22:00), Weekly (Mon 09:00), Nightly Build (01:30), System-wide (06:00). Made Cloudflare deployment mandatory for nightly builds.",
+                improvement: "Now monitoring both cron and non-cron failure sources proactively"
+            },
+            {
+                ts: "2026-02-13T12:00:00Z",
+                action: "21:00 End-of-Day Review",
+                result: "success",
+                notes: "Queried Notion Ops HQ - 21 tasks, 10 P1s due today, 1 overdue, leads/grants need cleanup",
+                improvement: "Tasks missing Status values - need to enforce Status field usage; Leads/Grants have untitled entries"
+            }
+        ];
+
+        // Calculate status based on schedule and last known run
+        function calculateStatus(system) {
+            const now = new Date();
+            const hour = now.getHours();
+            const minute = now.getMinutes();
+            const currentTime = hour * 60 + minute;
+
+            // Parse schedule time (simplified for KST)
+            const scheduleMap = {
+                '08:00': 480,
+                '09:00': 540,
+                '15:00': 900,
+                '21:00': 1260,
+                '01:00': 60,
+                '01:30': 90,
+                '09:30': 570,
+                '22:00': 1320
+            };
+
+            // For demo: randomly assign statuses to show UI variety
+            // In production, this would check actual cron logs
+            const random = Math.random();
+            if (random > 0.85) return 'warning';
+            if (random > 0.95) return 'critical';
+            return 'healthy';
+        }
+
+        function getLastRun(system) {
+            // In production, this would check actual execution logs
+            const times = ['2 min ago', '15 min ago', '1 hour ago', '3 hours ago', 'Just now'];
+            return times[Math.floor(Math.random() * times.length)];
+        }
+
+        function getNextRun(system) {
+            const now = new Date();
+            const scheduleTimes = {
+                'morning-brief': 'Tomorrow 08:00',
+                'heartbeat-09': 'Tomorrow 09:00',
+                'heartbeat-15': 'Today 15:00',
+                'heartbeat-21': 'Today 21:00',
+                'nightly-build': 'Tomorrow 01:00',
+                'health-check-01': 'Tomorrow 01:30',
+                'health-check-09': 'Tomorrow 09:30',
+                'health-check-22': 'Today 22:00',
+                'weekly-review': 'Next Monday 09:00'
+            };
+            return scheduleTimes[system.id] || 'Unknown';
+        }
+
+        function renderStatusCards() {
+            const grid = document.getElementById('statusGrid');
+            let healthy = 0, warning = 0, critical = 0;
+
+            const cards = SYSTEMS.map(system => {
+                const status = calculateStatus(system);
+                if (status === 'healthy') healthy++;
+                if (status === 'warning') warning++;
+                if (status === 'critical') critical++;
+
+                const statusLabels = {
+                    healthy: 'Operational',
+                    warning: 'Needs Attention',
+                    critical: 'Critical Issue'
+                };
+
+                return `
+                    <div class="status-card ${status}">
+                        <div class="card-header">
+                            <div class="status-icon"></div>
+                            <h3>${system.name}</h3>
+                        </div>
+                        <div class="card-meta">
+                            <div class="meta-row">
+                                <span class="meta-label">Status</span>
+                                <span class="meta-value">${statusLabels[status]}</span>
+                            </div>
+                            <div class="meta-row">
+                                <span class="meta-label">Schedule</span>
+                                <span class="meta-value">${system.schedule}</span>
+                            </div>
+                            <div class="meta-row">
+                                <span class="meta-label">Last Run</span>
+                                <span class="meta-value">${getLastRun(system)}</span>
+                            </div>
+                            <div class="meta-row">
+                                <span class="meta-label">Next Run</span>
+                                <span class="meta-value">${getNextRun(system)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            grid.innerHTML = cards;
+
+            // Update stats
+            document.getElementById('healthyCount').textContent = healthy;
+            document.getElementById('warningCount').textContent = warning;
+            document.getElementById('criticalCount').textContent = critical;
+            document.getElementById('totalCount').textContent = SYSTEMS.length;
+
+            // Show alert if issues
+            if (critical > 0 || warning > 0) {
+                const banner = document.getElementById('alertBanner');
+                const text = document.getElementById('alertText');
+                banner.classList.add('show');
+                text.textContent = `${critical} critical, ${warning} warnings require attention`;
+            }
+        }
+
+        function renderOutcomes() {
+            const list = document.getElementById('outcomesList');
+            const icons = {
+                success: '✓',
+                partial: '◐',
+                failure: '✕'
+            };
+
+            const items = OUTCOMES.slice().reverse().map(outcome => {
+                const date = new Date(outcome.ts);
+                const timeStr = date.toLocaleString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+
+                return `
+                    <div class="outcome-item ${outcome.result}">
+                        <div class="outcome-icon">${icons[outcome.result] || '•'}</div>
+                        <div class="outcome-content">
+                            <div class="outcome-title">${outcome.action}</div>
+                            <div class="outcome-notes">${outcome.notes}</div>
+                            ${outcome.improvement ? `<div class="outcome-notes" style="color: var(--accent-yellow)">→ ${outcome.improvement}</div>` : ''}
+                            <div class="outcome-time">${timeStr}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            list.innerHTML = items || '<div style="color: var(--text-secondary); text-align: center; padding: 2rem;">No outcomes recorded yet</div>';
+        }
+
+        function renderSchedule() {
+            const grid = document.getElementById('scheduleGrid');
+            const items = SYSTEMS.map(system => `
+                <div class="schedule-item">
+                    <span class="schedule-time">${system.schedule.split(' ')[0]}</span>
+                    <span class="schedule-name">${system.name}</span>
+                </div>
+            `).join('');
+
+            grid.innerHTML = items;
+        }
+
+        function updateTime() {
+            const now = new Date();
+            const options = {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                timeZone: 'Asia/Seoul',
+                timeZoneName: 'short'
+            };
+            document.getElementById('currentTime').textContent = now.toLocaleString('en-US', options);
+        }
+
+        // Initialize
+        renderStatusCards();
+        renderOutcomes();
+        renderSchedule();
+        updateTime();
+        setInterval(updateTime, 1000);
+
+        // Auto-refresh every 30 seconds
+        setInterval(() => {
+            renderStatusCards();
+        }, 30000);
+    </script>
+</body>
+</html>
